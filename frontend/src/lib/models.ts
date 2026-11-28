@@ -219,3 +219,51 @@ export interface UserUpdateInput {
   role?: UserRole
   is_active?: boolean
 }
+
+export type ImportBatchStatus = "preview" | "committed" | "failed"
+
+export interface ImportRowError {
+  row: number
+  field: string
+  code: string
+  message: string
+}
+
+export interface ImportPreviewRow {
+  row: number
+  status: "valid" | "error"
+  group_name: string
+  teacher_email: string
+  subject_code: string
+  classroom_building: string
+  classroom_room: string
+  day_of_week: number | null
+  slot_number: number | null
+  lesson_type: LessonType | null
+  parity: WeekParity | null
+  specific_date: string | null
+  group_id: number | null
+  teacher_id: number | null
+  subject_id: number | null
+  classroom_id: number | null
+  time_slot_id: number | null
+  errors: ImportRowError[]
+}
+
+export interface CsvImportBatchResponse {
+  batch_id: string
+  status: ImportBatchStatus
+  can_commit: boolean
+  already_committed: boolean
+  filename: string | null
+  content_hash: string
+  total_rows: number
+  valid_rows: number
+  error_rows: number
+  created_count: number
+  created_lesson_ids: number[]
+  rows: ImportPreviewRow[]
+  errors: ImportRowError[]
+  created_at: string
+  committed_at: string | null
+}
