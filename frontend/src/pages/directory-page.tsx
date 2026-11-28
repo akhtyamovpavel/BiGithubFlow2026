@@ -11,7 +11,14 @@ import {
   Users,
 } from "lucide-react"
 import { toast } from "sonner"
-import { classroomsApi, errorMessage, groupsApi, subjectsApi, teachersApi } from "@/lib/api"
+import {
+  classroomsApi,
+  groupsApi,
+  subjectsApi,
+  teachersApi,
+  toErrorDetails,
+  type ErrorDetails,
+} from "@/lib/api"
 import { useAuth } from "@/lib/auth"
 import type {
   ClassroomFilters,
@@ -82,7 +89,7 @@ export function DirectoryPage({ resource }: { resource: Resource }) {
   const fieldId = useId()
   const [rows, setRows] = useState<DirectoryRecord[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
+  const [error, setError] = useState<ErrorDetails | null>(null)
   const [revision, setRevision] = useState(0)
   const [page, setPage] = useState(0)
   const [hasNext, setHasNext] = useState(false)
@@ -93,7 +100,7 @@ export function DirectoryPage({ resource }: { resource: Resource }) {
   const [editing, setEditing] = useState<DirectoryRecord | null | undefined>()
   const [deleting, setDeleting] = useState<DirectoryRecord | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
-  const [deleteError, setDeleteError] = useState("")
+  const [deleteError, setDeleteError] = useState<ErrorDetails | null>(null)
 
   let title = "Преподаватели"
   let description = "Контакты, кафедры и участие в учебном процессе."
@@ -155,7 +162,7 @@ export function DirectoryPage({ resource }: { resource: Resource }) {
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
-    setError("")
+    setError(null)
     const parsedParams = JSON.parse(query)
     let promise: Promise<DirectoryRecord[]>
     if (resource === "groups") {
@@ -177,7 +184,7 @@ export function DirectoryPage({ resource }: { resource: Resource }) {
       .catch((failure) => {
         if (!controller.signal.aborted) {
           setRows([])
-          setError(errorMessage(failure))
+          setError(toErrorDetails(failure))
         }
       })
       .finally(() => {
@@ -197,7 +204,7 @@ export function DirectoryPage({ resource }: { resource: Resource }) {
       return
     }
     setDeleteBusy(true)
-    setDeleteError("")
+    setDeleteError(null)
     try {
       if (isGroup) {
         await groupsApi.remove(deleting.id)
@@ -215,7 +222,7 @@ export function DirectoryPage({ resource }: { resource: Resource }) {
       }
       refresh()
     } catch (failure) {
-      setDeleteError(errorMessage(failure))
+      setDeleteError(toErrorDetails(failure))
     } finally {
       setDeleteBusy(false)
     }
@@ -293,7 +300,7 @@ export function DirectoryPage({ resource }: { resource: Resource }) {
         {loading && <LoadingRows />}
         {!loading && error && (
           <div className="p-5">
-            <ErrorNotice message={error} retry={refresh} />
+            <ErrorNotice message={error.message} requestId={error.requestId} retry={refresh} />
           </div>
         )}
         {!loading && !error && rows.length === 0 && (
@@ -387,7 +394,7 @@ export function DirectoryPage({ resource }: { resource: Resource }) {
                             aria-label={`Удалить ${recordName(record)}`}
                             onClick={() => {
                               setDeleting(record)
-                              setDeleteError("")
+                              setDeleteError(null)
                             }}
                           >
                             <Trash2 aria-hidden="true" />
@@ -453,7 +460,9 @@ export function DirectoryPage({ resource }: { resource: Resource }) {
               восстановления. Связанные занятия могут быть удалены вместе с ней.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {deleteError && <ErrorNotice message={deleteError} />}
+          {deleteError && (
+            <ErrorNotice message={deleteError.message} requestId={deleteError.requestId} />
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteBusy}>Отмена</AlertDialogCancel>
             <AlertDialogAction

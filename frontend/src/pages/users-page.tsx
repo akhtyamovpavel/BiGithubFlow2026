@@ -1,7 +1,14 @@
 import { useEffect, useId, useState } from "react"
 import { Lock, Plus, ShieldCheck, Unlock, UserRound } from "lucide-react"
 import { toast } from "sonner"
-import { ApiError, errorMessage, usersApi } from "@/lib/api"
+import {
+  ApiError,
+  errorMessage,
+  errorRequestId,
+  toErrorDetails,
+  usersApi,
+  type ErrorDetails,
+} from "@/lib/api"
 import { ROLE_LABELS, useAuth } from "@/lib/auth"
 import type { User, UserRole } from "@/lib/models"
 import { cn } from "@/lib/utils"
@@ -55,21 +62,21 @@ function CreateUserDialog({
   const [password, setPassword] = useState("")
   const [role, setRole] = useState<UserRole>("reader")
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
+  const [error, setError] = useState<ErrorDetails | null>(null)
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const cleanedUsername = username.trim()
     if (!cleanedUsername || cleanedUsername.length > 100 || /\s/.test(cleanedUsername)) {
-      setError("Логин должен содержать от 1 до 100 символов без пробелов.")
+      setError({ message: "Логин должен содержать от 1 до 100 символов без пробелов." })
       return
     }
     if (password.length < 8 || password.length > 128) {
-      setError("Пароль должен содержать от 8 до 128 символов.")
+      setError({ message: "Пароль должен содержать от 8 до 128 символов." })
       return
     }
     setBusy(true)
-    setError("")
+    setError(null)
     try {
       await usersApi.create({ username: cleanedUsername, password, role })
       toast.success(`Пользователь «${cleanedUsername}» создан`)
@@ -77,9 +84,12 @@ function CreateUserDialog({
       onClose()
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 422 && failure.fields.password) {
-        setError("Пароль должен содержать от 8 до 128 символов.")
+        setError({
+          message: "Пароль должен содержать от 8 до 128 символов.",
+          requestId: errorRequestId(failure),
+        })
       } else {
-        setError(errorMessage(failure))
+        setError(toErrorDetails(failure))
       }
     } finally {
       setBusy(false)
@@ -149,7 +159,7 @@ function CreateUserDialog({
             </div>
           </fieldset>
 
-          {error && <ErrorNotice message={error} />}
+          {error && <ErrorNotice message={error.message} requestId={error.requestId} />}
 
           <DialogFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
@@ -169,12 +179,12 @@ export function UsersPage() {
   const { user: currentUser, isAdmin } = useAuth()
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
+  const [error, setError] = useState<ErrorDetails | null>(null)
   const [revision, setRevision] = useState(0)
   const [creating, setCreating] = useState(false)
   const [busyUserId, setBusyUserId] = useState<number | null>(null)
   const [blockingUser, setBlockingUser] = useState<User | null>(null)
-  const [blockError, setBlockError] = useState("")
+  const [blockError, setBlockError] = useState<ErrorDetails | null>(null)
 
   useEffect(() => {
     if (!isAdmin) {
@@ -182,7 +192,7 @@ export function UsersPage() {
     }
     const controller = new AbortController()
     setLoading(true)
-    setError("")
+    setError(null)
     usersApi
       .list(controller.signal)
       .then((records) => {
@@ -193,7 +203,7 @@ export function UsersPage() {
       .catch((failure) => {
         if (!controller.signal.aborted) {
           setUsers([])
-          setError(errorMessage(failure))
+          setError(toErrorDetails(failure))
         }
       })
       .finally(() => {
@@ -230,7 +240,7 @@ export function UsersPage() {
 
   async function handleToggleActive(target: User, nextActive: boolean) {
     setBusyUserId(target.id)
-    setBlockError("")
+    setBlockError(null)
     try {
       const updated = await usersApi.update(target.id, { is_active: nextActive })
       setUsers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
@@ -241,11 +251,11 @@ export function UsersPage() {
           : `Аккаунт «${target.username}» заблокирован`,
       )
     } catch (failure) {
-      const message = errorMessage(failure)
+      const details = toErrorDetails(failure)
       if (!nextActive) {
-        setBlockError(message)
+        setBlockError(details)
       }
-      toast.error(message)
+      toast.error(details.message)
     } finally {
       setBusyUserId(null)
     }
@@ -272,7 +282,7 @@ export function UsersPage() {
         {loading && <LoadingRows />}
         {!loading && error && (
           <div className="p-5">
-            <ErrorNotice message={error} retry={refresh} />
+            <ErrorNotice message={error.message} requestId={error.requestId} retry={refresh} />
           </div>
         )}
         {!loading && !error && users.length === 0 && (
@@ -358,7 +368,7 @@ export function UsersPage() {
                             aria-label={`Заблокировать ${record.username}`}
                             onClick={() => {
                               setBlockingUser(record)
-                              setBlockError("")
+                              setBlockError(null)
                             }}
                           >
                             <Lock className="size-3.5" aria-hidden="true" />
@@ -406,7 +416,7 @@ export function UsersPage() {
               немедленно отозваны.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {blockError && <ErrorNotice message={blockError} />}
+          {blockError && <ErrorNotice message={blockError.message} requestId={blockError.requestId} />}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busyUserId !== null}>Отмена</AlertDialogCancel>
             <AlertDialogAction

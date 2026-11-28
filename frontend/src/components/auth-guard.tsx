@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
 export function RequireAuth() {
-  const { status, bootError, retryBootstrap, logout } = useAuth()
+  const { status, bootError, bootErrorRequestId, retryBootstrap, logout } = useAuth()
   const location = useLocation()
 
   if (status === "loading") {
@@ -20,7 +20,11 @@ export function RequireAuth() {
   if (status === "error") {
     return (
       <div className="mx-auto max-w-lg space-y-4 px-4 py-16">
-        <ErrorNotice message={bootError} retry={retryBootstrap} />
+        <ErrorNotice
+          message={bootError}
+          requestId={bootErrorRequestId}
+          retry={retryBootstrap}
+        />
         <div className="flex justify-end">
           <Button variant="outline" onClick={() => void logout()}>
             Перейти ко входу
