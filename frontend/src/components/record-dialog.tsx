@@ -4,10 +4,11 @@ import { toast } from "sonner"
 import {
   ApiError,
   classroomsApi,
-  errorMessage,
   groupsApi,
   subjectsApi,
   teachersApi,
+  toErrorDetails,
+  type ErrorDetails,
 } from "@/lib/api"
 import type { DirectoryRecord, Resource } from "@/lib/models"
 import { Button } from "@/components/ui/button"
@@ -181,11 +182,11 @@ export function RecordDialog({
   }
 
   const form = useForm<FormValues>({ defaultValues: initial })
-  const [error, setError] = useState("")
+  const [error, setError] = useState<ErrorDetails | null>(null)
   const busy = form.formState.isSubmitting
 
   async function save(values: FormValues) {
-    setError("")
+    setError(null)
     try {
       if (resource === "groups") {
         await groupsApi.save(
@@ -235,8 +236,7 @@ export function RecordDialog({
       onSaved()
       onClose()
     } catch (failure) {
-      const message = errorMessage(failure)
-      setError(message)
+      setError(toErrorDetails(failure))
       if (failure instanceof ApiError) {
         for (const field of fields) {
           const fieldError = failure.fields[field.name]
@@ -426,7 +426,7 @@ export function RecordDialog({
                 />
               )}
             </fieldset>
-            {error && <ErrorNotice message={error} />}
+            {error && <ErrorNotice message={error.message} requestId={error.requestId} />}
             <DialogFooter>
               <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
                 Отмена

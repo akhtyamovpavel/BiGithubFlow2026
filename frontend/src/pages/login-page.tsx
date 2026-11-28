@@ -1,7 +1,7 @@
 import { useId, useState } from "react"
 import { CalendarDays, LogIn } from "lucide-react"
 import { Navigate, useLocation, useNavigate } from "react-router-dom"
-import { errorMessage } from "@/lib/api"
+import { toErrorDetails, type ErrorDetails } from "@/lib/api"
 import { useAuth } from "@/lib/auth"
 import { ErrorNotice } from "@/components/feedback"
 import { Button } from "@/components/ui/button"
@@ -21,7 +21,7 @@ export function LoginPage() {
 
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
-  const [error, setError] = useState("")
+  const [error, setError] = useState<ErrorDetails | null>(null)
   const [busy, setBusy] = useState(false)
 
   const state = location.state as LoginLocationState | null
@@ -36,21 +36,21 @@ export function LoginPage() {
     event.preventDefault()
     const cleanedUsername = username.trim()
     if (!cleanedUsername) {
-      setError("Введи логин учётной записи.")
+      setError({ message: "Введи логин учётной записи." })
       return
     }
     if (!password) {
-      setError("Введи пароль.")
+      setError({ message: "Введи пароль." })
       return
     }
     setBusy(true)
-    setError("")
+    setError(null)
     clearAuthNotice()
     try {
       await login({ username: cleanedUsername, password })
       navigate(redirectTo, { replace: true })
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError(toErrorDetails(failure))
     } finally {
       setBusy(false)
     }
@@ -116,7 +116,7 @@ export function LoginPage() {
                 </div>
               </fieldset>
 
-              {error && <ErrorNotice message={error} />}
+              {error && <ErrorNotice message={error.message} requestId={error.requestId} />}
 
               <Button type="submit" className="w-full" disabled={busy}>
                 <LogIn aria-hidden="true" />
