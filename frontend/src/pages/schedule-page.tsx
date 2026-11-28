@@ -11,8 +11,10 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Upload,
   UserRound,
 } from "lucide-react"
+import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import {
   ApiError,
@@ -346,10 +348,18 @@ export function SchedulePage() {
             Обновить
           </Button>
           {canEdit && (
-            <Button onClick={() => setAddingLesson(true)}>
-              <Plus aria-hidden="true" />
-              Добавить занятие
-            </Button>
+            <>
+              <Button asChild variant="outline">
+                <Link to="/import">
+                  <Upload aria-hidden="true" />
+                  Импорт CSV
+                </Link>
+              </Button>
+              <Button onClick={() => setAddingLesson(true)}>
+                <Plus aria-hidden="true" />
+                Добавить занятие
+              </Button>
+            </>
           )}
         </div>
       </div>

@@ -38,7 +38,13 @@ export function RequireAuth() {
   return <Outlet />
 }
 
-export function AccessDenied({ section }: { section: string }) {
+export function AccessDenied({
+  section,
+  allowedRoles = "только администратору",
+}: {
+  section: string
+  allowedRoles?: string
+}) {
   const { user } = useAuth()
   return (
     <div
@@ -57,8 +63,8 @@ export function AccessDenied({ section }: { section: string }) {
         </div>
       </div>
       <p className="text-sm leading-relaxed text-muted-foreground">
-        Недостаточно прав для доступа к разделу «{section}». Этот раздел доступен только
-        администратору.
+        Недостаточно прав для доступа к разделу «{section}». Этот раздел доступен{" "}
+        {allowedRoles}.
         {user && ` Твоя текущая роль: ${ROLE_LABELS[user.role]}.`}
       </p>
       <div className="flex flex-wrap gap-2">
