@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { errorMessage, lessonExceptionsApi, lessonsApi } from "@/lib/api"
+import { lessonExceptionsApi, lessonsApi, toErrorDetails, type ErrorDetails } from "@/lib/api"
 import { formatRuDate, getIsoWeekday, parseIsoDate } from "@/lib/dates"
 import type { Classroom, Lesson, OccurrenceExceptionAction, TimeSlot } from "@/lib/models"
 import { ErrorNotice } from "@/components/feedback"
@@ -87,7 +87,7 @@ export function OccurrenceActionDialog(props: {
   })
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
+  const [error, setError] = useState<ErrorDetails | null>(null)
 
   const slots = useMemo(() => {
     if (form.scope === "series" || !parseIsoDate(form.targetDate)) return timeSlots
@@ -97,7 +97,7 @@ export function OccurrenceActionDialog(props: {
 
   function patchForm(patch: Partial<OccurrenceFormState>) {
     setForm((prev) => ({ ...prev, ...patch }))
-    setError("")
+    setError(null)
   }
 
   function handleTargetDateChange(next: string) {
@@ -116,17 +116,17 @@ export function OccurrenceActionDialog(props: {
     if (lockRef.current) return
     lockRef.current = true
     setBusy(true)
-    setError("")
+    setError(null)
     try {
       toast.success(await submitOccurrenceChange(lesson, form))
       onSaved()
       onClose()
     } catch (failure) {
       lockRef.current = false
-      const msg = errorMessage(failure)
-      setError(msg)
+      const details = toErrorDetails(failure)
+      setError(details)
       setConfirming(false)
-      toast.error(msg)
+      toast.error(details.message)
     } finally {
       setBusy(false)
     }
@@ -184,9 +184,9 @@ export function OccurrenceActionDialog(props: {
               onSubmit={(e) => {
                 e.preventDefault()
                 const msg = validateOccurrenceForm(lesson, form, timeSlots)
-                if (msg) setError(msg)
+                if (msg) setError({ message: msg })
                 else {
-                  setError("")
+                  setError(null)
                   setConfirming(true)
                 }
               }}
@@ -200,7 +200,7 @@ export function OccurrenceActionDialog(props: {
                 onPatch={patchForm}
                 onTargetDateChange={handleTargetDateChange}
               />
-              {error && <ErrorNotice message={error} />}
+              {error && <ErrorNotice message={error.message} requestId={error.requestId} />}
               <DialogFooter>
                 <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
                   Закрыть
@@ -229,7 +229,7 @@ export function OccurrenceActionDialog(props: {
                 )}
                 {form.scope === "occurrence" && <p>Причина: {form.reason.trim()}</p>}
               </div>
-              {error && <ErrorNotice message={error} />}
+              {error && <ErrorNotice message={error.message} requestId={error.requestId} />}
               <DialogFooter>
                 <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirming(false)}>
                   Назад

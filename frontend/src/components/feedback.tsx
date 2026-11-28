@@ -1,17 +1,103 @@
-import { AlertCircle, Inbox } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { AlertCircle, Check, Copy, Inbox } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 
-export function ErrorNotice({ message, retry }: { message: string; retry?: () => void }) {
+async function copyText(text: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // Fallback below when Clipboard API is blocked or unavailable.
+    }
+  }
+  try {
+    const textarea = document.createElement("textarea")
+    textarea.value = text
+    textarea.setAttribute("readonly", "")
+    textarea.style.position = "fixed"
+    textarea.style.opacity = "0"
+    document.body.appendChild(textarea)
+    textarea.select()
+    const copied = document.execCommand("copy")
+    textarea.remove()
+    return copied
+  } catch {
+    return false
+  }
+}
+
+export function ErrorNotice({
+  message,
+  requestId,
+  retry,
+}: {
+  message: string
+  requestId?: string
+  retry?: () => void
+}) {
+  const cleanRequestId = requestId?.trim() || ""
+  const [copied, setCopied] = useState(false)
+  const timerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    setCopied(false)
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+    }
+  }, [cleanRequestId])
+
+  async function handleCopy() {
+    if (!cleanRequestId) return
+    const ok = await copyText(cleanRequestId)
+    if (!ok) return
+    setCopied(true)
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current)
+    }
+    timerRef.current = window.setTimeout(() => {
+      setCopied(false)
+      timerRef.current = null
+    }, 2000)
+  }
+
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/25 bg-destructive/5 p-4 text-sm"
+      className="flex flex-wrap items-start gap-3 rounded-lg border border-destructive/25 bg-destructive/5 p-4 text-sm"
     >
-      <AlertCircle className="size-5 shrink-0 text-destructive" aria-hidden="true" />
-      <p className="min-w-0 flex-1">{message}</p>
+      <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
+      <div className="min-w-0 flex-1 space-y-2">
+        <p>{message}</p>
+        {cleanRequestId && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>Код запроса:</span>
+            <code
+              data-testid="error-request-id"
+              className="rounded bg-background/80 px-1.5 py-0.5 font-mono text-foreground select-all"
+            >
+              {cleanRequestId}
+            </code>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 px-2 text-xs"
+              aria-label="Копировать код запроса"
+              onClick={() => void handleCopy()}
+            >
+              {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+              {copied ? "Скопировано" : "Копировать"}
+            </Button>
+          </div>
+        )}
+      </div>
       {retry && (
-        <Button variant="outline" size="sm" onClick={retry}>
+        <Button type="button" variant="outline" size="sm" onClick={retry}>
           Повторить
         </Button>
       )}

@@ -12,6 +12,7 @@ import {
   authApi,
   clearAccessToken,
   errorMessage,
+  errorRequestId,
   getAccessToken,
   setAccessToken,
   setUnauthorizedHandler,
@@ -35,6 +36,7 @@ interface AuthContextValue {
   sessionExpired: boolean
   authNotice: string
   bootError: string
+  bootErrorRequestId?: string
   canEdit: boolean
   isAdmin: boolean
   login: (input: LoginInput) => Promise<User>
@@ -53,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionExpired, setSessionExpired] = useState(false)
   const [authNotice, setAuthNotice] = useState("")
   const [bootError, setBootError] = useState("")
+  const [bootErrorRequestId, setBootErrorRequestId] = useState<string | undefined>()
   const [bootRevision, setBootRevision] = useState(0)
 
   const handleSessionExpired = useCallback(() => {
@@ -62,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionExpired(true)
     setAuthNotice(SESSION_EXPIRED_MESSAGE)
     setBootError("")
+    setBootErrorRequestId(undefined)
   }, [])
 
   useEffect(() => {
@@ -75,11 +79,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null)
       setStatus("unauthenticated")
       setBootError("")
+      setBootErrorRequestId(undefined)
       return
     }
     const controller = new AbortController()
     setStatus("loading")
     setBootError("")
+    setBootErrorRequestId(undefined)
     authApi
       .me(controller.signal)
       .then((profile) => {
@@ -99,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           setStatus("error")
           setBootError(errorMessage(failure))
+          setBootErrorRequestId(errorRequestId(failure))
         }
       })
     return () => controller.abort()
@@ -114,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSessionExpired(false)
       setAuthNotice("")
       setBootError("")
+      setBootErrorRequestId(undefined)
       return profile
     } catch (failure) {
       clearAccessToken()
@@ -137,6 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSessionExpired(false)
       setAuthNotice("")
       setBootError("")
+      setBootErrorRequestId(undefined)
     }
   }, [])
 
@@ -156,6 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionExpired,
       authNotice,
       bootError,
+      bootErrorRequestId,
       canEdit: user?.role === "admin" || user?.role === "dispatcher",
       isAdmin: user?.role === "admin",
       login,
@@ -166,6 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       authNotice,
       bootError,
+      bootErrorRequestId,
       clearAuthNotice,
       login,
       logout,
