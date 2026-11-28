@@ -21,6 +21,9 @@ const SchedulePage = lazy(() =>
 const UsersPage = lazy(() =>
   import("@/pages/users-page").then((module) => ({ default: module.UsersPage })),
 )
+const ImportSchedulePage = lazy(() =>
+  import("@/pages/import-schedule-page").then((module) => ({ default: module.ImportSchedulePage })),
+)
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -47,6 +50,7 @@ createRoot(document.getElementById("root")!).render(
                   element={<DirectoryPage key="subjects" resource="subjects" />}
                 />
                 <Route path="users" element={<UsersPage />} />
+                <Route path="import" element={<ImportSchedulePage />} />
                 <Route
                   path="*"
                   element={

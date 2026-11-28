@@ -9,6 +9,7 @@ import {
   Menu,
   ShieldCheck,
   Unplug,
+  Upload,
   UserRound,
   Users,
 } from "lucide-react"
@@ -36,6 +37,8 @@ const workspaceNavigation = [
   { to: "/subjects", label: "Предметы", icon: BookOpen },
 ]
 
+const editorNavigation = [{ to: "/import", label: "Импорт CSV", icon: Upload }]
+
 const adminNavigation = [{ to: "/users", label: "Пользователи", icon: ShieldCheck }]
 
 function Brand() {
@@ -52,13 +55,24 @@ function Brand() {
   )
 }
 
-function Navigation({ isAdmin, close }: { isAdmin: boolean; close?: () => void }) {
+function Navigation({
+  isAdmin,
+  canEdit,
+  close,
+}: {
+  isAdmin: boolean
+  canEdit: boolean
+  close?: () => void
+}) {
+  const workspaceLinks = canEdit
+    ? [...workspaceNavigation, ...editorNavigation]
+    : workspaceNavigation
   return (
     <nav aria-label="Основная навигация" className="space-y-5">
       <div>
         <p className="mb-2 px-3 text-xs font-medium text-muted-foreground">Рабочее пространство</p>
         <div className="space-y-1">
-          {workspaceNavigation.map((item) => (
+          {workspaceLinks.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -164,9 +178,9 @@ export function AppLayout() {
   const [loggingOut, setLoggingOut] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, isAdmin, logout } = useAuth()
+  const { user, isAdmin, canEdit, logout } = useAuth()
 
-  const allNavigation = [...workspaceNavigation, ...adminNavigation]
+  const allNavigation = [...workspaceNavigation, ...editorNavigation, ...adminNavigation]
   const current = allNavigation.find((item) => location.pathname === item.to)
 
   async function handleLogout() {
@@ -192,7 +206,7 @@ export function AppLayout() {
         <div className="mb-10 px-3">
           <Brand />
         </div>
-        <Navigation isAdmin={isAdmin} />
+        <Navigation isAdmin={isAdmin} canEdit={canEdit} />
         <div className="mt-auto border-t px-3 pt-5 text-xs leading-relaxed text-muted-foreground">
           Планируем учебную неделю и ведём справочники в одном месте.
         </div>
@@ -218,7 +232,7 @@ export function AppLayout() {
                   </SheetTitle>
                   <SheetDescription>Разделы учебного отдела</SheetDescription>
                 </SheetHeader>
-                <Navigation isAdmin={isAdmin} close={() => setMenuOpen(false)} />
+                <Navigation isAdmin={isAdmin} canEdit={canEdit} close={() => setMenuOpen(false)} />
               </SheetContent>
             </Sheet>
             <span className="hidden text-sm text-muted-foreground sm:inline">Учебный отдел</span>
