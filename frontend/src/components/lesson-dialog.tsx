@@ -1,6 +1,6 @@
 import { useId, useState } from "react"
 import { toast } from "sonner"
-import { errorMessage, lessonsApi } from "@/lib/api"
+import { lessonsApi, toErrorDetails, type ErrorDetails } from "@/lib/api"
 import type {
   Classroom,
   Group,
@@ -66,16 +66,16 @@ export function LessonDialog({
   const [lessonType, setLessonType] = useState<LessonType>("LECTURE")
   const [parity, setParity] = useState<WeekParity>("ALWAYS")
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
+  const [error, setError] = useState<ErrorDetails | null>(null)
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!subjectId || !groupId || !teacherId || !classroomId || !timeSlotId) {
-      setError("Выбери дисциплину, группу, преподавателя, аудиторию и временной слот.")
+      setError({ message: "Выбери дисциплину, группу, преподавателя, аудиторию и временной слот." })
       return
     }
     setBusy(true)
-    setError("")
+    setError(null)
     try {
       await lessonsApi.save({
         subject_id: Number(subjectId),
@@ -91,9 +91,9 @@ export function LessonDialog({
       onSaved()
       onClose()
     } catch (failure) {
-      const msg = errorMessage(failure)
-      setError(msg)
-      toast.error(msg)
+      const details = toErrorDetails(failure)
+      setError(details)
+      toast.error(details.message)
     } finally {
       setBusy(false)
     }
@@ -239,7 +239,7 @@ export function LessonDialog({
             </div>
           </fieldset>
 
-          {error && <ErrorNotice message={error} />}
+          {error && <ErrorNotice message={error.message} requestId={error.requestId} />}
 
           <DialogFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={onClose}>

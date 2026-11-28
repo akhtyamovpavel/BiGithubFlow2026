@@ -82,6 +82,7 @@ export class ApiError extends Error {
     message: string,
     public fields: Record<string, string> = {},
     public data?: unknown,
+    public requestId?: string,
   ) {
     super(message)
     this.name = "ApiError"
@@ -177,9 +178,10 @@ async function responseError(
       }
     }
   }
+  const requestId = response.headers.get("X-Request-ID")?.trim() || undefined
   const message =
     messages[response.status] || `Ошибка сервера (${response.status}). Попробуй ещё раз.`
-  return new ApiError(response.status, message, fields, body)
+  return new ApiError(response.status, message, fields, body, requestId)
 }
 
 interface RequestOptions extends RequestInit {
@@ -433,9 +435,28 @@ export async function downloadExportFile(path: string, fallbackFilename: string)
   window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000)
 }
 
+export interface ErrorDetails {
+  message: string
+  requestId?: string
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message
   }
   return "Не удалось выполнить запрос. Попробуй ещё раз."
+}
+
+export function errorRequestId(error: unknown): string | undefined {
+  if (error instanceof ApiError && error.requestId) {
+    return error.requestId
+  }
+  return undefined
+}
+
+export function toErrorDetails(error: unknown): ErrorDetails {
+  return {
+    message: errorMessage(error),
+    requestId: errorRequestId(error),
+  }
 }

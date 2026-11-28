@@ -26,6 +26,8 @@ import {
   subjectsApi,
   teachersApi,
   timeSlotsApi,
+  toErrorDetails,
+  type ErrorDetails,
 } from "@/lib/api"
 import { useAuth } from "@/lib/auth"
 import {
@@ -111,7 +113,7 @@ export function SchedulePage() {
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([])
   const [loading, setLoading] = useState(true)
   const [demo, setDemo] = useState(false)
-  const [error, setError] = useState("")
+  const [error, setError] = useState<ErrorDetails | null>(null)
   const [revision, setRevision] = useState(0)
   const [parity, setParity] = useState("ALL")
   const [group, setGroup] = useState("all")
@@ -133,12 +135,12 @@ export function SchedulePage() {
   const [minCapacity, setMinCapacity] = useState("")
   const [availableRooms, setAvailableRooms] = useState<Classroom[] | null>(null)
   const [searchingRooms, setSearchingRooms] = useState(false)
-  const [searchError, setSearchError] = useState("")
+  const [searchError, setSearchError] = useState<ErrorDetails | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
-    setError("")
+    setError(null)
     setDemo(false)
 
     const metaAndExceptions = Promise.all([
@@ -188,7 +190,7 @@ export function SchedulePage() {
           setDemo(true)
         } else {
           setLessons([])
-          setError(errorMessage(failure))
+          setError(toErrorDetails(failure))
         }
       })
 
@@ -223,7 +225,7 @@ export function SchedulePage() {
     event.preventDefault()
     if (!searchSlotId) return
     setSearchingRooms(true)
-    setSearchError("")
+    setSearchError(null)
     try {
       const cap = minCapacity.trim() ? Number(minCapacity.trim()) : undefined
       const selectedParity: WeekParity =
@@ -238,7 +240,7 @@ export function SchedulePage() {
       })
       setAvailableRooms(rooms)
     } catch (failure) {
-      setSearchError(errorMessage(failure))
+      setSearchError(toErrorDetails(failure))
       setAvailableRooms([])
     } finally {
       setSearchingRooms(false)
@@ -465,7 +467,11 @@ export function SchedulePage() {
 
       {loading && <LoadingRows />}
       {!loading && error && (
-        <ErrorNotice message={error} retry={() => setRevision((value) => value + 1)} />
+        <ErrorNotice
+          message={error.message}
+          requestId={error.requestId}
+          retry={() => setRevision((value) => value + 1)}
+        />
       )}
       {!loading && !error && unplaced > 0 && (
         <ErrorNotice
@@ -723,7 +729,9 @@ export function SchedulePage() {
           </Button>
         </form>
 
-        {searchError && <ErrorNotice message={searchError} />}
+        {searchError && (
+          <ErrorNotice message={searchError.message} requestId={searchError.requestId} />
+        )}
         {availableRooms !== null && !searchError && (
           <div className="space-y-2 pt-2">
             {availableRooms.length === 0 ? (
