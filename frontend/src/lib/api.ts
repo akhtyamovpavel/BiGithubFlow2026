@@ -3,6 +3,7 @@ import type {
   Classroom,
   ClassroomFilters,
   ClassroomInput,
+  CsvImportBatchResponse,
   Group,
   GroupFilters,
   GroupInput,
@@ -80,6 +81,7 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     public fields: Record<string, string> = {},
+    public data?: unknown,
   ) {
     super(message)
     this.name = "ApiError"
@@ -99,10 +101,11 @@ async function responseError(
   response: Response,
   options: { isLogin?: boolean } = {},
 ): Promise<ApiError> {
+  let body: unknown
   let detail: unknown
   let conflicts: unknown
   try {
-    const body: unknown = await response.json()
+    body = await response.json()
     if (body && typeof body === "object") {
       if ("detail" in body) {
         detail = body.detail
@@ -123,6 +126,7 @@ async function responseError(
     403: "Недостаточно прав для выполнения этого действия.",
     404: "Запись не найдена. Возможно, её уже удалили. Обнови список.",
     409: "Не удалось сохранить: запись с такими данными уже существует или связана с расписанием.",
+    413: "Размер файла превышает допустимый лимит (1 МБ).",
     422: "Проверь значения полей формы.",
     503: "Сервис временно недоступен. Попробуй ещё раз позже.",
   }
@@ -175,7 +179,7 @@ async function responseError(
   }
   const message =
     messages[response.status] || `Ошибка сервера (${response.status}). Попробуй ещё раз.`
-  return new ApiError(response.status, message, fields)
+  return new ApiError(response.status, message, fields, body)
 }
 
 interface RequestOptions extends RequestInit {
@@ -327,6 +331,34 @@ export const lessonExceptionsApi = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     }),
+}
+
+export const csvImportApi = {
+  downloadTemplate: () =>
+    downloadExportFile("/schedule/import/template", "schedule_import_template.csv"),
+  preview: (file: File, idempotencyKey?: string) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    const headers: Record<string, string> = {}
+    if (idempotencyKey) {
+      headers["Idempotency-Key"] = idempotencyKey
+    }
+    return request<CsvImportBatchResponse>(`${API_BASE_URL}/schedule/import/preview`, {
+      method: "POST",
+      body: formData,
+      headers,
+    })
+  },
+  getStatus: (batchId: string, signal?: AbortSignal) =>
+    request<CsvImportBatchResponse>(
+      `${API_BASE_URL}/schedule/import/${encodeURIComponent(batchId)}`,
+      { signal },
+    ),
+  confirm: (batchId: string) =>
+    request<CsvImportBatchResponse>(
+      `${API_BASE_URL}/schedule/import/${encodeURIComponent(batchId)}/confirm`,
+      { method: "POST" },
+    ),
 }
 
 export const getGroupSchedule = (
