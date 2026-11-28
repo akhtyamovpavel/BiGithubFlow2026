@@ -19,6 +19,8 @@ docker compose up --build
 - [Спецификация MVP сервиса](docs/MVP.md): цели, стек технологий, архитектурные слои, модель данных и алгоритм разрешения коллизий.
 - [Бэклог задач MVP (20 задач)](docs/TASKS.md): реестр задач со ссылками на созданные [GitHub Issues](https://github.com/akhtyamovpavel/BiGithubFlow2026/issues).
 - [Распределение задач в команде](docs/ASSIGNMENTS.md): закрепление задач за Team Lead, Ваней и Колей с планом интеграции.
+- [Развёртывание и откат в production](docs/DEPLOYMENT.md): запуск, обновление БД с резервным копированием и процедура отката.
+- [Мониторинг и алертинг](docs/MONITORING.md): Prometheus, дашборды Grafana и правила оповещений.
 
 ## Модель разработки (GitHub Flow)
 

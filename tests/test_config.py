@@ -10,7 +10,7 @@ def test_default_settings():
     """Verify default configuration values."""
     settings = Settings()
     assert settings.app_name == "ScheduleService"
-    assert settings.version == "0.1.0"
+    assert settings.version == "0.2.0"
     assert settings.environment == "development"
     assert settings.debug is False
     assert settings.host == "0.0.0.0"

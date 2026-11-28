@@ -15,7 +15,7 @@ class Settings(BaseSettings):
         description="Name of the application",
     )
     version: str = Field(
-        default="0.1.0",
+        default="0.2.0",
         description="Application version",
     )
     environment: str = Field(
