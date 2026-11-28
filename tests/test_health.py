@@ -25,7 +25,7 @@ def test_health_endpoint() -> None:
     assert response.json() == {
         "status": "ok",
         "app_name": "ScheduleService",
-        "version": "0.1.0",
+        "version": "0.2.0",
     }
 
 
@@ -36,7 +36,7 @@ def test_liveness_endpoint() -> None:
     assert response.json() == {
         "status": "ok",
         "app_name": "ScheduleService",
-        "version": "0.1.0",
+        "version": "0.2.0",
     }
 
 
@@ -49,7 +49,7 @@ def test_readiness_endpoint_healthy() -> None:
     assert response.json() == {
         "status": "ok",
         "app_name": "ScheduleService",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "database": "ok",
     }
 
@@ -63,7 +63,7 @@ def test_readiness_endpoint_database_unavailable() -> None:
     assert response.json() == {
         "status": "unavailable",
         "app_name": "ScheduleService",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "database": "unavailable",
     }
 
@@ -81,7 +81,7 @@ def test_openapi_spec() -> None:
     assert response.status_code == 200
     data = response.json()
     assert data["info"]["title"] == "ScheduleService"
-    assert data["info"]["version"] == "0.1.0"
+    assert data["info"]["version"] == "0.2.0"
     assert "/health" in data["paths"]
     assert "/health/live" in data["paths"]
     assert "/health/ready" in data["paths"]

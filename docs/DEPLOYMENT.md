@@ -41,19 +41,26 @@ GitHub Container Registry (ghcr.io/akhtyamovpavel/bigithubflow2026:tag)
    cd /opt/schedule-service
    ```
 
-2. Скопируйте файл [`docker-compose.prod.yml`](../docker-compose.prod.yml) на сервер в каталог `/opt/schedule-service/`.
+2. Скопируйте на сервер в `/opt/schedule-service/` файлы [`docker-compose.prod.yml`](../docker-compose.prod.yml), [`docker-compose.observability.yml`](../docker-compose.observability.yml) и каталог `observability/`.
 
 3. Создайте боевой конфигурационный файл `.env`:
    ```bash
    cat << 'EOF' > .env
    # Application Configuration
    PORT=8000
-   DOCKER_IMAGE=ghcr.io/akhtyamovpavel/bigithubflow2026:latest
+   FRONTEND_PORT=8080
+   VERSION=0.2.0
+   DOCKER_IMAGE=ghcr.io/akhtyamovpavel/bigithubflow2026:v0.2.0
+   FRONTEND_DOCKER_IMAGE=ghcr.io/akhtyamovpavel/bigithubflow2026-frontend:v0.2.0
 
    # PostgreSQL Credentials (замените пароль на безопасный)
    POSTGRES_USER=schedule_user
    POSTGRES_PASSWORD=super_secure_production_password_123!
    POSTGRES_DB=schedule_prod
+
+   # Observability / Grafana
+   GRAFANA_ADMIN_USER=admin
+   GRAFANA_ADMIN_PASSWORD=super_secure_grafana_password_123!
    EOF
    chmod 600 .env
    ```
@@ -65,50 +72,74 @@ GitHub Container Registry (ghcr.io/akhtyamovpavel/bigithubflow2026:tag)
 
 ---
 
-## 3. Первый запуск сервиса
+## 3. Первый запуск и инициализация администратора
 
-Выполните загрузку образов и старт контейнеров:
+Выполните загрузку образов и старт полного стека (приложение + наблюдаемость):
 ```bash
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml -f docker-compose.observability.yml pull
+docker compose -f docker-compose.prod.yml -f docker-compose.observability.yml up -d
 ```
+*(Подробнее о логах и метриках см. [`docs/LOGGING.md`](LOGGING.md) и [`docs/MONITORING.md`](MONITORING.md).)*
 
 ### Проверка работоспособности:
 1. Проверьте статус контейнеров и healthcheck:
    ```bash
-   docker compose -f docker-compose.prod.yml ps
+   docker compose -f docker-compose.prod.yml -f docker-compose.observability.yml ps
    ```
-   Оба контейнера (`schedule_postgres` и `schedule_app`) должны перейти в статус `healthy`.
-
-2. Проверьте логи автоматического применения миграций:
+2. Проверьте единственную актуальную ревизию Alembic и создайте первого администратора (если таблица `users` пуста):
    ```bash
-   docker compose -f docker-compose.prod.yml logs -f app
+   docker compose -f docker-compose.prod.yml exec app alembic current
+   docker compose -f docker-compose.prod.yml exec app python -m schedule_service.create_admin
    ```
-
 3. Проверьте эндпоинты здоровья сервиса:
    ```bash
-   # Liveness (процесс запущен)
    curl -i http://localhost:8000/health/live
-
-   # Readiness (база данных доступна и подключена)
    curl -i http://localhost:8000/health/ready
    ```
 
 ---
 
-## 4. Обновление версии на сервере
+## 4. Обновление версии и откат с резервной копией
 
-Для обновления приложения на новую версию (например, `v0.1.1`):
+### Обновление существующей инсталляции (например, до `v0.2.0`)
+1. Создайте резервную копию БД и текущих конфигов перед обновлением:
+   ```bash
+   mkdir -p backups && chmod 700 backups
+   cp .env docker-compose.prod.yml backups/
+   set -a && . ./.env && set +a
+   docker exec schedule_postgres pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom \
+     > "backups/pre-upgrade-$(date +%Y%m%d-%H%M%S).dump"
+   ```
+2. Обновите в `.env` значения `VERSION`, `DOCKER_IMAGE` и `FRONTEND_DOCKER_IMAGE` на новый тег (например, `0.2.0` / `v0.2.0`).
+3. Подтяните образы и перезапустите стек (`entrypoint.sh` автоматически применит миграции `alembic upgrade head`):
+   ```bash
+   docker compose -f docker-compose.prod.yml -f docker-compose.observability.yml pull
+   docker compose -f docker-compose.prod.yml -f docker-compose.observability.yml up -d
+   docker compose -f docker-compose.prod.yml exec app alembic current
+   curl -i http://localhost:8000/health/ready
+   ```
+
+### Откат релиза с восстановлением резервной копии
+При сбое миграции или регрессии после обновления до версии `v0.2.0` восстановите предыдущий тег (например, `v0.1.1`) и дамп БД:
 ```bash
-# Укажите желаемый тег образа
-export DOCKER_IMAGE=ghcr.io/akhtyamovpavel/bigithubflow2026:v0.1.1
+# 1. Остановите сервисы приложения и фронтенда перед восстановлением БД
+docker compose -f docker-compose.prod.yml stop app frontend
 
-# Подтяните обновленный образ и перезапустите app
-docker compose -f docker-compose.prod.yml pull app
-docker compose -f docker-compose.prod.yml up -d app
+# 2. Восстановите дамп, снятый перед обновлением
+set -a && . ./.env && set +a
+docker exec schedule_postgres dropdb -U "$POSTGRES_USER" --if-exists "$POSTGRES_DB"
+docker exec schedule_postgres createdb -U "$POSTGRES_USER" "$POSTGRES_DB"
+docker exec -i schedule_postgres pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  < backups/pre-upgrade-YYYYMMDD-HHMMSS.dump
+
+# 3. Верните в .env прежние VERSION, DOCKER_IMAGE и FRONTEND_DOCKER_IMAGE (например, v0.1.1) и запустите стек
+docker compose -f docker-compose.prod.yml -f docker-compose.observability.yml pull app frontend
+docker compose -f docker-compose.prod.yml -f docker-compose.observability.yml up -d app frontend
+
+# 4. Проверьте ревизию БД и готовность сервиса
+docker compose -f docker-compose.prod.yml exec app alembic current
+curl -i http://localhost:8000/health/ready
 ```
-
-Alembic автоматически применит новые миграции схемы БД во время старта обновленного контейнера.
 
 ---
 
